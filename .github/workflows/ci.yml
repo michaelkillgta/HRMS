@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nextjs/package-lock.json
+
+      - name: Install Next.js dependencies
+        working-directory: nextjs
+        run: npm ci
+
+      - name: Lint Next.js app (if configured)
+        working-directory: nextjs
+        run: |
+          if node -e "const scripts=(require('./package.json').scripts||{}); process.exit(scripts.lint ? 0 : 1)"; then
+            npm run lint
+          else
+            echo "No lint script configured; skipping."
+          fi
+
+      - name: Build Next.js app
+        working-directory: nextjs
+        run: npm run build
+
+      - name: Install legacy Node dependencies
+        run: npm install --ignore-scripts
+
+      - name: Syntax-check legacy Node app
+        run: |
+          node --check server.js
+          find server -name '*.js' -print0 | xargs -0 -n1 node --check
